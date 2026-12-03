@@ -150,6 +150,8 @@ if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
+if "uploader_key" not in st.session_state:
+    st.session_state.uploader_key = 0
 
 # ─────────────────────────────────────────────────────────────
 # SIDEBAR
@@ -165,6 +167,7 @@ with st.sidebar:
         "Drop PDFs here",
         type=["pdf"],
         accept_multiple_files=True,
+        key=f"pdf_uploader_{st.session_state.uploader_key}",
         help="Upload one or more biomedical research PDFs",
     )
 
@@ -210,6 +213,7 @@ with st.sidebar:
                 if st.button("✕", key=f"del_{fname}", help=f"Remove {fname}"):
                     vs.delete_file(fname)
                     st.session_state.last_result = None
+                    st.session_state.uploader_key += 1
                     st.rerun()
 
         if st.button("🗑️ Clear all papers", use_container_width=True):
@@ -218,6 +222,7 @@ with st.sidebar:
             st.session_state.pop("vector_store", None)
             st.session_state.chat_history = []
             st.session_state.last_result = None
+            st.session_state.uploader_key += 1
             st.rerun()
 
     st.markdown("---")
