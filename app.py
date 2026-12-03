@@ -18,7 +18,12 @@ from rag_pipeline import (
     index_uploaded_pdf,
     rag_answer,
 )
-from ui_helpers import escape_text, get_groq_api_key, render_safe_markdown_html
+from ui_helpers import (
+    escape_text,
+    get_groq_api_key,
+    get_groq_llm_model,
+    render_safe_markdown_html,
+)
 
 # ─────────────────────────────────────────────────────────────
 # PAGE CONFIG
@@ -137,10 +142,10 @@ def get_session_vector_store() -> VectorStore:
     return st.session_state.vector_store
 
 
-def get_llm(api_key: str) -> ChatGroq:
+def get_llm(api_key: str, model_name: str) -> ChatGroq:
     return ChatGroq(
         groq_api_key=api_key,
-        model_name=os.getenv("GROQ_LLM_MODEL", "llama-3.1-8b-instant"),
+        model_name=model_name,
         temperature=0.1,
         max_tokens=1024,
     )
@@ -292,7 +297,7 @@ with col_clear:
 if ask_btn and query.strip():
     em = get_embedding_manager()
     retriever = RAGRetriever(vs, em)
-    llm = get_llm(api_key)
+    llm = get_llm(api_key, get_groq_llm_model(st.secrets))
 
     with st.spinner("🔎 Searching papers and generating answer…"):
         try:

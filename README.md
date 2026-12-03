@@ -11,7 +11,7 @@ Live Demo: https://medical-rag-gpcr4bym7xr9btaorz69rz.streamlit.app/
 - **Drag-and-drop PDF ingestion** — parses pages and extracts metadata (authors, title, publication year, page numbers) via PyMuPDF (`fitz`).
 - **Biomedical embeddings** — `NeuML/pubmedbert-base-embeddings` (768-dim, trained on 33M PubMed abstracts).
 - **Per-session FAISS cosine retrieval** — each browser session stores its own isolated `IndexFlatIP` vector store under `./data/vector_store/<session_id>`, preventing cross-user data leakage while supporting single-paper removal and full reset.
-- **Citation-enforced Q&A** — Groq (`llama-3.1-8b-instant`) answers strictly from retrieved excerpts with inline `[Authors, Year]` citations and page-level source cards.
+- **Citation-enforced Q&A** — Groq (`openai/gpt-oss-20b`) answers strictly from retrieved excerpts with inline `[Authors, Year]` citations and page-level source cards.
 - **Safe UI rendering** — HTML-escapes paper metadata and LLM outputs before rendering structured markdown lists.
 - **Adjustable retrieval controls** — `top-k` chunk count and `Minimum similarity` cutoff sliders.
 
