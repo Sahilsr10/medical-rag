@@ -1,40 +1,41 @@
 # 🏥 Medical Research RAG
 
-A production-ready Retrieval-Augmented Generation (RAG) system for biomedical research papers. Upload PDFs, ask questions, get cited answers grounded only in your papers.
+A Retrieval-Augmented Generation (RAG) application for biomedical research papers. Upload research PDFs, ask domain questions, and receive citation-grounded answers with page references and retrieval confidence scores.
+
+Live Demo: https://medical-rag-gpcr4bym7xr9btaorz69rz.streamlit.app/
 
 ---
 
-
-Deployed at : https://medical-rag-gpcr4bym7xr9btaorz69rz.streamlit.app/
-
-
 ## Features
 
-- **Drag-and-drop PDF upload** — any number of research papers
-- **PubMedBERT embeddings** — domain-tuned on 33M PubMed abstracts (768-dim)
-- **ChromaDB cosine retrieval** — interpretable similarity thresholds
-- **Citation-enforced answers** — every claim cited as [Authors, Year]
-- **Confidence score** — mean cosine similarity of retrieved chunks
-- **Persistent vector store** — re-uploads skip re-indexing automatically
-- **Adjustable retrieval settings** — top-k and similarity threshold sliders
-- **Chat history** — previous questions kept in session
+- **Drag-and-drop PDF ingestion** — parses pages and extracts metadata (authors, title, publication year, page numbers) via PyMuPDF (`fitz`).
+- **Biomedical embeddings** — `NeuML/pubmedbert-base-embeddings` (768-dim, trained on 33M PubMed abstracts).
+- **Per-session FAISS cosine retrieval** — each browser session stores its own isolated `IndexFlatIP` vector store under `./data/vector_store/<session_id>`, preventing cross-user data leakage while supporting single-paper removal and full reset.
+- **Citation-enforced Q&A** — Groq (`llama-3.1-8b-instant`) answers strictly from retrieved excerpts with inline `[Authors, Year]` citations and page-level source cards.
+- **Safe UI rendering** — HTML-escapes paper metadata and LLM outputs before rendering structured markdown lists.
+- **Adjustable retrieval controls** — `top-k` chunk count and `Minimum similarity` cutoff sliders.
 
 ---
 
 ## Project Structure
 
-```
-medical_rag_app/
-├── app.py               # Streamlit UI
-├── rag_pipeline.py      # Core RAG engine (no Streamlit dependency)
-├── requirements.txt
-├── .env.example         # Copy to .env and fill in GROQ_API_KEY
+```text
+medical-rag/
+├── app.py                          # Streamlit UI (session-isolated FAISS + Q&A)
+├── rag_pipeline.py                 # Core PDF ingestion, PubMedBERT, FAISS store & RAG pipeline
+├── ui_helpers.py                   # Safe secrets/env loading, HTML escaping, markdown rendering
+├── requirements.txt                # Python dependencies
+├── Dockerfile                      # Container build (Python 3.11 + Streamlit on port 8501)
+├── .dockerignore
+├── .env.example                    # Local environment template
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── ci.yml                  # flake8 lint, unit tests, and Docker build
 ├── .streamlit/
-│   ├── config.toml      # Theme + server settings
-│   └── secrets.toml.example
-└── data/
-    └── vector_store/    # ChromaDB (auto-created, gitignored)
+│   ├── config.toml                 # Streamlit server & dark theme settings
+│   └── secrets.toml.example        # Streamlit Cloud secrets template
+└── tests/                          # Unit tests (unittest / pytest compatible)
 ```
 
 ---
@@ -44,19 +45,20 @@ medical_rag_app/
 ### 1. Clone & install
 
 ```bash
-git clone https://github.com/your-username/medical-rag.git
+git clone https://github.com/Sahilsr10/medical-rag.git
 cd medical-rag
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Set your API key
+### 2. Configure your API key
 
 ```bash
 cp .env.example .env
-# Edit .env and paste your Groq API key
-# Free key: https://console.groq.com
+# Edit .env and set GROQ_API_KEY (free key at https://console.groq.com)
 ```
+
+*(For Streamlit Cloud, copy `.streamlit/secrets.toml.example` structure into App Settings → Secrets.)*
 
 ### 3. Run
 
@@ -64,22 +66,24 @@ cp .env.example .env
 streamlit run app.py
 ```
 
-Open http://localhost:8501 in your browser.
+Open `http://localhost:8501` in your browser.
 
 ---
 
+## Docker
 
-
-- Set environment variable: `GROQ_API_KEY=gsk_...`
-- Set start command: `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`
+```bash
+docker build -t medical-rag .
+docker run -p 8501:8501 -e GROQ_API_KEY=gsk_your_key_here medical-rag
+```
 
 ---
 
-## API Key
+## Running Tests
 
-This app uses [Groq](https://console.groq.com) for LLM inference (free tier available).
-
-Model used: `llama-3.1-8b-instant` — fast and accurate for biomedical Q&A.
+```bash
+python -m unittest discover -s tests -v
+```
 
 ---
 
@@ -87,10 +91,10 @@ Model used: `llama-3.1-8b-instant` — fast and accurate for biomedical Q&A.
 
 | Setting | Meaning |
 |---|---|
-| **top-k** | How many chunks to fetch from ChromaDB before threshold filter |
-| **Similarity threshold (0.45)** | Cosine distance cutoff. Lower = more chunks (higher recall). Higher = fewer but more precise. |
+| **Chunks to retrieve (`top-k`)** | Maximum number of chunks fetched from FAISS before similarity filtering |
+| **Minimum similarity (`0.45`)** | Cosine similarity cutoff (`0.10`–`0.90`). **Higher** = stricter, higher-precision matches; **Lower** = broader recall |
 
-Threshold guide:
-- `0.30` → similarity ≥ 70% (strict, high precision)
-- `0.45` → similarity ≥ 55% (recommended default)
-- `0.60` → similarity ≥ 40% (lenient, high recall)
+Recommended ranges:
+- `0.60+` — strict, high precision
+- `0.45` — balanced default
+- `0.30` — lenient, high recall
